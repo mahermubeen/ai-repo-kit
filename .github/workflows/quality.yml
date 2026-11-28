@@ -45,7 +45,7 @@ jobs:
 
       # ---------- Python with uv (uv.lock present): lockfile + dependency groups
       - if: hashFiles('uv.lock') != ''
-        uses: astral-sh/setup-uv@v7
+        uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7.6.0
       - if: hashFiles('uv.lock') != ''
         name: Install Python dependencies (uv)
         run: uv sync --frozen && echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
@@ -78,7 +78,7 @@ jobs:
       - if: hashFiles('Cargo.toml') != ''
         run: rustup component add clippy rustfmt
       - if: hashFiles('Cargo.toml') != ''
-        uses: taiki-e/install-action@v2
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-audit
 
