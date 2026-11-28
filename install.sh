@@ -196,7 +196,7 @@ if [ "$CI" = 1 ]; then
         echo "version: 2"
         echo "updates:"
         [ "$NODE" = 1 ] && eco npm
-        [ "$PY" = 1 ] && eco pip
+        if [ "$PY" = 1 ]; then if [ -f "$T/uv.lock" ]; then eco uv; else eco pip; fi; fi
         [ "$GO" = 1 ] && eco gomod
         [ "$RUST" = 1 ] && eco cargo
         [ "$MAVEN" = 1 ] && eco maven
