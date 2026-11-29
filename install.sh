@@ -6,7 +6,7 @@
 # Safe to re-run. It never overwrites your files:
 #   - AGENTS.md / CLAUDE.md: only the block between <!-- BEGIN:ai-repo-kit --> markers is added or refreshed.
 #   - .gitignore: a marked block is appended once.
-#   - .claude/settings.json: the Stop hook is merged in with jq.
+#   - .claude/settings.json: the Stop hook and the no-attribution setting are merged in with jq.
 #   - templates (README, SECURITY, EVALS, ...) are copied only if missing.
 #   - kit-managed files (scripts/check.sh, docs/standards/*, hooks) are refreshed;
 #     a same-named file that isn't the kit's is left alone with a warning.
@@ -71,7 +71,7 @@ managed() {  # kit-owned: add or refresh; refuse to clobber a foreign file
   elif cmp -s "$s" "$d"; then say same "$2"; return
   elif [ "${3:-}" != docs ] && ! grep -q "$MARK" "$d"; then say SKIP "$2 exists and is not the kit's; not touched"; return
   else say update "$2"; fi
-  write_ok && { mkdir -p "$(dirname "$d")"; cp "$s" "$d"; case "$d" in *.sh|*/pre-commit) chmod +x "$d" ;; esac; }
+  write_ok && { mkdir -p "$(dirname "$d")"; cp "$s" "$d"; case "$d" in *.sh|*/pre-commit|*/commit-msg) chmod +x "$d" ;; esac; }
   return 0
 }
 block_of() { awk '/<!-- BEGIN:ai-repo-kit -->/{p=1} p{print} /<!-- END:ai-repo-kit -->/{p=0}' "$1"; }
@@ -128,20 +128,21 @@ S="$T/.claude/settings.json"
 if [ ! -f "$S" ]; then
   say add ".claude/settings.json (Stop hook)"
   write_ok && { mkdir -p "$T/.claude"; cp "$KIT/.claude/settings.json" "$S"; }
-elif grep -q 'hooks/verify.sh' "$S"; then
-  say same ".claude/settings.json (hook present)"
 elif command -v jq >/dev/null 2>&1; then
-  say merge ".claude/settings.json (Stop hook)"
-  if write_ok; then
-    tmp=$(mktemp)
-    jq --slurpfile kit "$KIT/.claude/settings.json" '.hooks.Stop = ((.hooks.Stop // []) + $kit[0].hooks.Stop)' "$S" > "$tmp" && mv "$tmp" "$S"
-  fi
+  if grep -q 'hooks/verify.sh' "$S"; then hook='.'; else hook='.hooks.Stop = ((.hooks.Stop // []) + $kit[0].hooks.Stop)'; fi
+  tmp=$(mktemp)
+  jq --slurpfile kit "$KIT/.claude/settings.json" "$hook | .attribution = \$kit[0].attribution" "$S" > "$tmp"
+  if cmp -s <(jq -S . "$S") <(jq -S . "$tmp"); then say same ".claude/settings.json (hook + no attribution)"; rm -f "$tmp"
+  else say merge ".claude/settings.json (Stop hook, no AI attribution in commits/PRs)"; if write_ok; then mv "$tmp" "$S"; else rm -f "$tmp"; fi; fi
+elif grep -q 'hooks/verify.sh' "$S" && grep -q '"attribution"' "$S"; then
+  say same ".claude/settings.json (hook present)"
 else
-  say SKIP ".claude/settings.json exists and jq is missing: add the Stop hook from the kit by hand"
+  say SKIP ".claude/settings.json exists and jq is missing: add the Stop hook and \"attribution\" from the kit by hand"
 fi
 
 if [ "$GITHOOKS" = 1 ]; then
   managed .githooks/pre-commit .githooks/pre-commit
+  managed .githooks/commit-msg .githooks/commit-msg
   if (cd "$T" && git rev-parse --git-dir >/dev/null 2>&1); then
     cur=$(cd "$T" && git config --get core.hooksPath || true)
     if [ -d "$T/.husky" ] || { [ -n "$cur" ] && [ "$cur" != .githooks ]; }; then

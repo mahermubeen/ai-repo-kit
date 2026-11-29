@@ -15,6 +15,7 @@ Drop-in engineering standards for any repository, in any language, so that every
 | `.claude/hooks/verify.sh` + `.claude/settings.json` | Claude Code **Stop hook**: when Claude finishes a turn with uncommitted changes, the fast gate runs; if it fails, Claude is sent back to fix it (max 3 times, then it must tell you). Cached, so unchanged trees cost nothing. |
 | `.claude/skills/repo-audit/` | `/repo-audit`: full evidence-based audit written to `reports/audit-<date>.md`. |
 | `.githooks/pre-commit` | Blocks commits with secrets or `.env` files, then runs the fast gate (`SKIP_CHECK=1` to skip the gate, never the secret scan). |
+| `.githooks/commit-msg` | Blocks AI attribution in commit messages (`Co-Authored-By: Claude/Copilot/...`, "Generated with ..."). You are the author; `.claude/settings.json` also turns Claude Code's attribution off. |
 | `.github/workflows/quality.yml` | CI runs the same `scripts/check.sh --full` with the toolchains the repo needs, plus dependency review on PRs. |
 | `templates/ci/codeql.yml` → `.github/workflows/codeql.yml`, `dependabot.yml` | Static security analysis and dependency updates, configured for the detected languages. |
 | `templates/` | `README`, `SECURITY`, `EVALS`, `ARCHITECTURE`, ADR, `CONTRIBUTING`, `.env.example`, copied only when missing. |
@@ -33,7 +34,7 @@ Options: `--no-ci`, `--no-githooks`, `--no-templates`.
 
 What it does to existing files:
 - `AGENTS.md`, `CLAUDE.md`: adds or refreshes only the `<!-- BEGIN:ai-repo-kit -->` block; adds `@AGENTS.md` to `CLAUDE.md` if missing.
-- `.claude/settings.json`: merges the Stop hook in (needs `jq`).
+- `.claude/settings.json`: merges the Stop hook and `"attribution"` (off) in (needs `jq`).
 - `.gitignore`: appends a marked block once.
 - Existing workflows, `dependabot.yml`, `codeql.yml`, README, SECURITY etc. are left alone.
 - A `scripts/check.sh` that isn't the kit's is never replaced.
